@@ -340,6 +340,12 @@ async function fetchFullOrder(admin, orderId) {
                 ) {
                     value: jsonValue
                 }
+                nb_membership: metafield(
+                    key: "subscription"
+                    namespace: "membership"
+                ) {
+                    value: jsonValue
+                }
             }
         }`;
 
@@ -397,7 +403,12 @@ async function fetchFullOrder(admin, orderId) {
 
     // Raw Appstle metafield value — passed directly to getAppstleMetafield
     // so it can resolve the interval without a second metafield fetch
-    const appstle = raw.appstle_subscription?.value ?? null;
+    //
+    // After the Appstle cutover, NB Memberships writes membership.subscription
+    // instead, with an Appstle-shaped `subscriptionContract` inside (id,
+    // currentCycle, sellingPlanIds, subscriptionLineItemList), so the same
+    // parser reads either. Appstle's wins while both exist.
+    const appstle = raw.appstle_subscription?.value ?? raw.nb_membership?.value ?? null;
 
     return { order, appstle };
 }
@@ -596,9 +607,13 @@ const detectReferralOrder = ({ order, customer, contract }) => {
     );
     if (discountMatch) return { isReferralOrder: true, type: "FIRST", referral };
 
+    // previousContractId: a member moved from Appstle to NB Memberships
+    // gets a new contract id; their referral still holds the Appstle-era
+    // one, which NB Memberships passes along.
+    const contractIds = [contract?.id, contract?.previousContractId].filter(Boolean).map((id) => id.toString());
     if (
-        contract?.id &&
-        referral.subscriptionContractId === contract.id?.toString() &&
+        contractIds.length > 0 &&
+        contractIds.includes(referral.subscriptionContractId) &&
         contract.currentCycle > 1
     ) {
         return { isReferralOrder: true, type: "RECURRING", referral };
