@@ -1,0 +1,610 @@
+openapi: 3.1.0
+info:
+  title: Loyalty API
+  version: 1.0.0
+  description: |
+    Read-only, server-to-server access to loyalty data, for other apps owned by the same business.
+
+    - Send the key as `Authorization: Bearer <key>`. Never call this API from a browser.
+    - Times are ISO 8601 in UTC. Points are whole numbers; debits are negative.
+    - Changes inside v1 only add fields and enum values. Ignore fields you don't know, and accept values you don't know.
+    - Limits: 600 requests a minute per client, and separately 30 email lookups a minute.
+servers:
+  - url: "{baseUrl}"
+    description: The sandbox or production address you were given with your key
+    variables:
+      baseUrl:
+        default: https://example.com
+security:
+  - apiKey: []
+tags:
+  - name: Customers
+  - name: Program
+
+paths:
+  /api/v1/customers/lookup:
+    post:
+      tags: [Customers]
+      operationId: lookupCustomer
+      summary: Find a customer's Shopify ID by email
+      description: |
+        Scope `customers:lookup`. Confirm that the member owns the email address before calling this.
+        Save the returned ID and use it from then on, because emails can change.
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+            example: { email: member@example.com }
+      responses:
+        "200":
+          description: The customer exists in Shopify
+          headers: { X-Request-Id: { $ref: "#/components/headers/RequestId" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LookupResult" }
+              example: { customerId: "gid://shopify/Customer/7012345678901", enrolled: true }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/CustomerNotFound" }
+        "405": { $ref: "#/components/responses/MethodNotAllowed" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /api/v1/customers/{customerId}:
+    get:
+      tags: [Customers]
+      operationId: getCustomer
+      summary: Profile, balance, membership and referral code
+      description: Scope `customers:read`. Membership can be up to 60 seconds old.
+      parameters:
+        - $ref: "#/components/parameters/CustomerId"
+        - $ref: "#/components/parameters/RequestId"
+      responses:
+        "200":
+          description: The customer's loyalty record
+          headers: { X-Request-Id: { $ref: "#/components/headers/RequestId" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Customer" }
+              example:
+                customerId: gid://shopify/Customer/7012345678901
+                status: ACTIVE
+                firstName: Sam
+                lastName: Lee
+                email: sam@example.com
+                enrolledAt: "2026-07-18T03:22:10Z"
+                points: { balance: 5180, lifetime: 9200 }
+                membership: { active: true, tier: tier_one, plan: monthly, source: shopify_tags }
+                referralCode: SAMLEE42
+                ordersCount: 7
+                asOf: "2026-12-20T09:15:00Z"
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/CustomerNotFound" }
+        "405": { $ref: "#/components/responses/MethodNotAllowed" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /api/v1/customers/{customerId}/transactions:
+    get:
+      tags: [Customers]
+      operationId: listTransactions
+      summary: Points history, newest first
+      description: Scope `customers:read`. Includes zero-point rows, such as notices and voucher-use records.
+      parameters:
+        - $ref: "#/components/parameters/CustomerId"
+        - $ref: "#/components/parameters/Limit"
+        - name: cursor
+          in: query
+          description: The `nextCursor` of the previous page, unchanged.
+          schema: { type: string }
+        - name: since
+          in: query
+          description: Only rows created at or after this time.
+          schema: { type: string, format: date-time }
+          example: "2026-12-01T00:00:00Z"
+        - $ref: "#/components/parameters/RequestId"
+      responses:
+        "200":
+          description: One page of transactions
+          headers: { X-Request-Id: { $ref: "#/components/headers/RequestId" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TransactionPage" }
+              example:
+                data:
+                  - id: "48211"
+                    type: EARN
+                    points: 1180
+                    balanceAfter: 5180
+                    activity: "+1180 points for order #10452"
+                    status: COMPLETED
+                    event: ORDER
+                    orderId: gid://shopify/Order/6123456789012
+                    rewardId: null
+                    createdAt: "2026-12-19T22:04:51Z"
+                nextCursor: eyJpZCI6NDgyMTF9
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/CustomerNotFound" }
+        "405": { $ref: "#/components/responses/MethodNotAllowed" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /api/v1/customers/{customerId}/rewards:
+    get:
+      tags: [Customers]
+      operationId: getRewards
+      summary: Vouchers and physical prize claims
+      description: Scope `customers:read`. Newest first, at most 100 of each.
+      parameters:
+        - $ref: "#/components/parameters/CustomerId"
+        - $ref: "#/components/parameters/RequestId"
+      responses:
+        "200":
+          description: The customer's vouchers and prize claims
+          headers: { X-Request-Id: { $ref: "#/components/headers/RequestId" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Rewards" }
+              example:
+                vouchers:
+                  - { id: "912", title: A$20 off, code: NBL-7Q2K-9XPA, pointsCost: 4000, status: ACTIVE, createdAt: "2026-12-10T08:12:30Z", usedAt: null, expiresAt: null }
+                prizeClaims:
+                  - { id: "55", title: Lens cloth, imageUrl: "https://cdn.shopify.com/example.jpg", pointsCost: 3000, status: FULFILLED, createdAt: "2026-11-02T01:00:00Z", fulfilledAt: "2026-11-04T05:30:00Z", completedAt: null, trackingInfo: AP123456789AU }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/CustomerNotFound" }
+        "405": { $ref: "#/components/responses/MethodNotAllowed" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /api/v1/customers/{customerId}/referrals:
+    get:
+      tags: [Customers]
+      operationId: getReferrals
+      summary: Referral code, progress and each referral
+      description: Scope `customers:read`. Show friends' names only to the customer who referred them.
+      parameters:
+        - $ref: "#/components/parameters/CustomerId"
+        - $ref: "#/components/parameters/RequestId"
+      responses:
+        "200":
+          description: The customer's referrals
+          headers: { X-Request-Id: { $ref: "#/components/headers/RequestId" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Referrals" }
+              example:
+                referralCode: SAMLEE42
+                summary: { sent: 1, completed: 1, pointsEarned: 2500 }
+                referrals:
+                  - { id: "301", friendName: Alex P., status: COMPLETED, rewardGiven: true, createdAt: "2026-10-01T04:00:00Z" }
+                referredBy: null
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/CustomerNotFound" }
+        "405": { $ref: "#/components/responses/MethodNotAllowed" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /api/v1/customers/{customerId}/subscription-events:
+    get:
+      tags: [Customers]
+      operationId: listSubscriptionEvents
+      summary: Subscription cancellations and points resets
+      description: |
+        Scope `customers:read`. Newest first, at most 100. Only cancellations reported by Appstle are recorded,
+        so an empty list does not prove that the customer never cancelled.
+      parameters:
+        - $ref: "#/components/parameters/CustomerId"
+        - $ref: "#/components/parameters/RequestId"
+      responses:
+        "200":
+          description: The customer's cancellations
+          headers: { X-Request-Id: { $ref: "#/components/headers/RequestId" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SubscriptionEvents" }
+              example:
+                data:
+                  - id: "1702"
+                    contractId: gid://shopify/SubscriptionContract/28765432101
+                    cancellationRequestedAt: "2026-12-05T10:00:00Z"
+                    paidThroughAt: "2027-01-04T10:00:00Z"
+                    pointsReset: { status: SCHEDULED, scheduledFor: "2027-01-04T10:00:00Z", appliedAt: null, pointsRemoved: null, pointsRestored: 0 }
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "404": { $ref: "#/components/responses/CustomerNotFound" }
+        "405": { $ref: "#/components/responses/MethodNotAllowed" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /api/v1/leaderboard:
+    get:
+      tags: [Program]
+      operationId: getLeaderboard
+      summary: Ranking by current or lifetime points
+      description: |
+        Scope `leaderboard:read`. Up to 5 minutes old. Blocked customers and staff or demo accounts are left out.
+        The calling app decides whose names it shows publicly.
+      parameters:
+        - name: by
+          in: query
+          schema: { type: string, enum: [points, lifetime], default: points }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/RequestId"
+      responses:
+        "200":
+          description: The ranking
+          headers: { X-Request-Id: { $ref: "#/components/headers/RequestId" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Leaderboard" }
+              example:
+                by: points
+                data:
+                  - { rank: 1, customerId: "gid://shopify/Customer/7012345678901", displayName: Sam L., points: 48210 }
+                asOf: "2026-12-20T09:15:00Z"
+        "400": { $ref: "#/components/responses/InvalidRequest" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "405": { $ref: "#/components/responses/MethodNotAllowed" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+  /api/v1/catalogue:
+    get:
+      tags: [Program]
+      operationId: getCatalogue
+      summary: Active earning rules, vouchers and prizes
+      description: Scope `catalogue:read`. Up to 5 minutes old.
+      parameters:
+        - $ref: "#/components/parameters/RequestId"
+      responses:
+        "200":
+          description: Active items only
+          headers: { X-Request-Id: { $ref: "#/components/headers/RequestId" } }
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Catalogue" }
+              example:
+                earningRules:
+                  - { event: ORDER, name: Direct Purchase, pointsType: PER_AMOUNT, pointsValue: 1, perAmount: 10, hasOverrides: false, description: "Customer places an order." }
+                vouchers:
+                  - { id: "12", title: Voucher A$20, pointsCost: 4000, discountType: fixed, rewardValue: 20, minOrderAmount: null, startDate: null, endDate: null }
+                prizes:
+                  - { id: "3", title: Lens cloth, description: "Microfibre cloth, imageUrl: \"https://cdn.shopify.com/example.jpg\", pointsCost: 3000" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Forbidden" }
+        "405": { $ref: "#/components/responses/MethodNotAllowed" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "500": { $ref: "#/components/responses/InternalError" }
+        "503": { $ref: "#/components/responses/Unavailable" }
+
+components:
+  securitySchemes:
+    apiKey:
+      type: http
+      scheme: bearer
+      description: "`nbl_live_…` in production, `nbl_test_…` in the sandbox"
+
+  headers:
+    RequestId:
+      description: Quote this when reporting a problem.
+      schema: { type: string }
+
+  parameters:
+    CustomerId:
+      name: customerId
+      in: path
+      required: true
+      description: The numeric Shopify customer ID, or the full GID URL-encoded.
+      schema: { type: string }
+      example: "7012345678901"
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+    RequestId:
+      name: X-Request-Id
+      in: header
+      description: Your own ID for this request. Up to 64 letters, digits, `_`, `.` or `-`; anything else is replaced.
+      schema: { type: string }
+
+  responses:
+    InvalidRequest:
+      description: "`INVALID_REQUEST`. The message names the field."
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Unauthorized:
+      description: "`UNAUTHORIZED`. The key is missing, unknown, revoked or for another environment."
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Forbidden:
+      description: "`FORBIDDEN`. The key lacks this endpoint's scope."
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    CustomerNotFound:
+      description: "`CUSTOMER_NOT_FOUND`"
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+          example: { error: { code: CUSTOMER_NOT_FOUND, message: No loyalty record for this customer., requestId: req_8f2c1d } }
+    MethodNotAllowed:
+      description: "`METHOD_NOT_ALLOWED`"
+      headers: { Allow: { schema: { type: string } } }
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    RateLimited:
+      description: "`RATE_LIMITED`. Wait for `Retry-After` seconds."
+      headers: { Retry-After: { schema: { type: integer } } }
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    InternalError:
+      description: "`INTERNAL_ERROR`"
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+    Unavailable:
+      description: "`UNAVAILABLE`. Safe to retry."
+      content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } }
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, requestId]
+          properties:
+            code:
+              type: string
+              enum: [INVALID_REQUEST, UNAUTHORIZED, FORBIDDEN, CUSTOMER_NOT_FOUND, METHOD_NOT_ALLOWED, RATE_LIMITED, INTERNAL_ERROR, UNAVAILABLE]
+            message: { type: string }
+            requestId: { type: string }
+
+    CustomerGid: { type: string, pattern: "^gid://shopify/Customer/[0-9]+$" }
+    Time: { type: string, format: date-time }
+    NullableTime: { type: [string, "null"], format: date-time }
+
+    LookupResult:
+      type: object
+      required: [customerId, enrolled]
+      properties:
+        customerId: { $ref: "#/components/schemas/CustomerGid" }
+        enrolled: { type: boolean, description: "false means no loyalty record yet" }
+
+    Customer:
+      type: object
+      required: [customerId, status, firstName, lastName, email, enrolledAt, points, membership, referralCode, ordersCount, asOf]
+      properties:
+        customerId: { $ref: "#/components/schemas/CustomerGid" }
+        status: { type: string, examples: [ACTIVE, BLOCKED] }
+        firstName: { type: [string, "null"] }
+        lastName: { type: [string, "null"] }
+        email: { type: string, description: "As stored by the loyalty app; can be out of date. Use customerId as the identifier." }
+        enrolledAt: { $ref: "#/components/schemas/Time" }
+        points:
+          type: object
+          required: [balance, lifetime]
+          properties:
+            balance: { type: integer, description: "Can be negative after a refund of points already spent" }
+            lifetime: { type: integer, description: "Not reduced by spending, refunds or resets. A negative manual adjustment does reduce it." }
+        membership:
+          description: null means unknown (Shopify could not be read), not "not a member"
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [active, tier, plan, source]
+              properties:
+                active: { type: boolean }
+                tier: { type: [string, "null"], examples: [tier_one, tier_two] }
+                plan: { type: [string, "null"], examples: [monthly, yearly] }
+                source: { type: string }
+        referralCode: { type: string }
+        ordersCount: { type: [integer, "null"], description: "null means unknown, not 0" }
+        asOf: { $ref: "#/components/schemas/Time" }
+
+    TransactionPage:
+      type: object
+      required: [data, nextCursor]
+      properties:
+        data: { type: array, items: { $ref: "#/components/schemas/Transaction" } }
+        nextCursor: { type: [string, "null"], description: "null on the last page" }
+
+    Transaction:
+      type: object
+      required: [id, type, points, balanceAfter, activity, status, event, orderId, rewardId, createdAt]
+      properties:
+        id: { type: string }
+        type:
+          type: string
+          description: More types can be added. Accept ones you don't know.
+          examples: [EARN, REDEEM, ADJUST, REVERSAL, BACKFILL, SUBSCRIPTION_CANCEL_RESET, SUBSCRIPTION_CANCEL_RESTORE]
+        points: { type: integer, description: "Signed. A negative adjustment stops at a balance of 0, so use balanceAfter rather than adding these up." }
+        balanceAfter: { type: integer }
+        activity: { type: [string, "null"], description: "Customer-facing text" }
+        status: { type: string, examples: [COMPLETED, PENDING, APPROVED] }
+        event: { type: [string, "null"], examples: [ORDER, REFERRAL, REVIEW] }
+        orderId: { type: [string, "null"], pattern: "^gid://shopify/Order/[0-9]+$" }
+        rewardId: { type: [string, "null"] }
+        createdAt: { $ref: "#/components/schemas/Time" }
+
+    Rewards:
+      type: object
+      required: [vouchers, prizeClaims]
+      properties:
+        vouchers:
+          type: array
+          items:
+            type: object
+            required: [id, title, code, pointsCost, status, createdAt, usedAt, expiresAt]
+            properties:
+              id: { type: string }
+              title: { type: [string, "null"] }
+              code: { type: string }
+              pointsCost: { type: [integer, "null"], description: "null for a referral discount, which costs no points" }
+              status: { type: string, enum: [ACTIVE, USED, CANCELLED] }
+              createdAt: { $ref: "#/components/schemas/Time" }
+              usedAt: { $ref: "#/components/schemas/NullableTime" }
+              expiresAt: { $ref: "#/components/schemas/NullableTime" }
+        prizeClaims:
+          type: array
+          items:
+            type: object
+            required: [id, title, imageUrl, pointsCost, status, createdAt, fulfilledAt, completedAt, trackingInfo]
+            properties:
+              id: { type: string }
+              title: { type: string }
+              imageUrl: { type: [string, "null"] }
+              pointsCost: { type: integer }
+              status: { type: string, enum: [PENDING, FULFILLED, COMPLETED, CANCELLED] }
+              createdAt: { $ref: "#/components/schemas/Time" }
+              fulfilledAt: { $ref: "#/components/schemas/NullableTime" }
+              completedAt: { $ref: "#/components/schemas/NullableTime" }
+              trackingInfo: { type: [string, "null"] }
+
+    ReferralStatus:
+      type: string
+      enum: [PENDING, ACTIVE, AWAITING_FULL_PRICE, COMPLETED, REJECTED, EXPIRED]
+
+    Referrals:
+      type: object
+      required: [referralCode, summary, referrals, referredBy]
+      properties:
+        referralCode: { type: string }
+        summary:
+          type: object
+          required: [sent, completed, pointsEarned]
+          properties:
+            sent: { type: integer }
+            completed: { type: integer }
+            pointsEarned: { type: integer, description: "Points this customer earned from referrals they sent" }
+        referrals:
+          type: array
+          items:
+            type: object
+            required: [id, friendName, status, rewardGiven, createdAt]
+            properties:
+              id: { type: string }
+              friendName: { type: [string, "null"], description: "First name and last initial; null when unknown" }
+              status: { $ref: "#/components/schemas/ReferralStatus" }
+              rewardGiven: { type: boolean }
+              createdAt: { $ref: "#/components/schemas/Time" }
+        referredBy:
+          description: null when this customer did not join through a referral
+          oneOf:
+            - type: "null"
+            - type: object
+              required: [status, discountCode]
+              properties:
+                status: { $ref: "#/components/schemas/ReferralStatus" }
+                discountCode: { type: [string, "null"] }
+
+    SubscriptionEvents:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: array
+          items:
+            type: object
+            required: [id, contractId, cancellationRequestedAt, paidThroughAt, pointsReset]
+            properties:
+              id: { type: string }
+              contractId: { type: string }
+              cancellationRequestedAt: { $ref: "#/components/schemas/Time" }
+              paidThroughAt: { $ref: "#/components/schemas/NullableTime" }
+              pointsReset:
+                type: object
+                required: [status, scheduledFor, appliedAt, pointsRemoved, pointsRestored]
+                properties:
+                  status: { type: string, enum: [SCHEDULED, APPLIED, SKIPPED, RESTORED], description: "RESTORED also covers a partial restore" }
+                  scheduledFor: { $ref: "#/components/schemas/NullableTime" }
+                  appliedAt: { $ref: "#/components/schemas/NullableTime" }
+                  pointsRemoved: { type: [integer, "null"], minimum: 0 }
+                  pointsRestored: { type: integer, minimum: 0 }
+
+    Leaderboard:
+      type: object
+      required: [by, data, asOf]
+      properties:
+        by: { type: string, enum: [points, lifetime] }
+        data:
+          type: array
+          items:
+            type: object
+            required: [rank, customerId, displayName, points]
+            properties:
+              rank: { type: integer, minimum: 1 }
+              customerId: { $ref: "#/components/schemas/CustomerGid" }
+              displayName: { type: [string, "null"], description: "First name and last initial; null when unknown" }
+              points: { type: integer }
+        asOf: { $ref: "#/components/schemas/Time" }
+
+    Catalogue:
+      type: object
+      required: [earningRules, vouchers, prizes]
+      properties:
+        earningRules:
+          type: array
+          items:
+            type: object
+            required: [event, name, pointsType, pointsValue, description]
+            properties:
+              event: { type: string, examples: [ORDER, REFERRAL, REVIEW] }
+              name: { type: [string, "null"] }
+              pointsType: { type: string, description: "FIXED: pointsValue points each time. PER_AMOUNT: pointsValue points for every perAmount spent, in the store's currency.", examples: [FIXED, PER_AMOUNT] }
+              pointsValue: { type: [number, "null"], description: "null for reviews when the types earn different amounts; see reviewPoints" }
+              perAmount: { type: number, description: "ORDER rules with PER_AMOUNT only" }
+              hasOverrides: { type: boolean, description: "ORDER only. true when some products or billing intervals earn a different rate." }
+              referredPoints: { type: number, description: "REFERRAL only. Points for the referred friend; pointsValue is for the referrer." }
+              reviewPoints:
+                type: object
+                description: REVIEW only. null means that type earns nothing.
+                required: [text, photo, video]
+                properties:
+                  text: { type: [number, "null"] }
+                  photo: { type: [number, "null"] }
+                  video: { type: [number, "null"] }
+              description: { type: [string, "null"] }
+        vouchers:
+          type: array
+          items:
+            type: object
+            required: [id, title, pointsCost, discountType, rewardValue, minOrderAmount, startDate, endDate]
+            properties:
+              id: { type: string }
+              title: { type: string }
+              pointsCost: { type: integer }
+              discountType: { type: string, examples: [fixed, percentage] }
+              rewardValue: { type: [number, "null"] }
+              minOrderAmount: { type: [number, "null"] }
+              startDate: { $ref: "#/components/schemas/NullableTime" }
+              endDate: { $ref: "#/components/schemas/NullableTime" }
+        prizes:
+          type: array
+          items:
+            type: object
+            required: [id, title, description, imageUrl, pointsCost]
+            properties:
+              id: { type: string }
+              title: { type: string }
+              description: { type: [string, "null"] }
+              imageUrl: { type: [string, "null"] }
+              pointsCost: { type: integer }
