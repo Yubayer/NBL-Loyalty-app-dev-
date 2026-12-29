@@ -127,7 +127,7 @@ await suite("Feature Guide", async () => {
         check(`guide/${t.key}: has a step-by-step "how to use it" with at least one task`, () => t.howTo.length > 0 && html.includes("How to use it, step by step"));
         check(`guide/${t.key}: every how-to task and step rendered`, () => t.howTo.every((task) => html.includes(esc(task.title)) && task.steps.every((st) => html.includes(esc(st)))));
     }
-    check("guide: 16 topics", () => GUIDE_TOPICS.length === 16);
+    check("guide: 17 topics", () => GUIDE_TOPICS.length === 17);
 });
 
 // ── Referral Reviews ──────────────────────────────────────────────────────
@@ -166,6 +166,7 @@ const cases = [
     ["Prize claims", "layout/physical-prizes-claims-manage/route.jsx", "/app/physical-prizes-claims-manage"],
     ["Points events", "layout/points-events/route.jsx", "/app/points-events"],
     ["Review setup", "layout/loox-setup/route.jsx", "/app/loox-setup"],
+    ["API Access", "layout/api-access/route.jsx", "/app/api-access"],
     ["Setup guide", "layout/setup-guide/route.jsx", "/app/setup-guide"],
     ["Backfill rules", "dev-config/shadow-rules/route.jsx", "/app/points-backfill-rules"],
     ["Backfill", "dev-config/points-backfill/route.jsx", "/app/points-backfill"],

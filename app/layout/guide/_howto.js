@@ -438,6 +438,33 @@ export const HOW_TO = {
         },
     ],
 
+    api: [
+        {
+            title: "Give an app access",
+            steps: [
+                "Open API Access and enter the app's name.",
+                "Tick only the permissions it needs, then press Create app and key.",
+                "Copy the key straight away. It is shown only once.",
+                "Download the developer guide and the API contract, and send them with the key, privately.",
+            ],
+        },
+        {
+            title: "Replace a key without downtime",
+            steps: [
+                "Press New key on the app and send the new key to its developer.",
+                "Wait until the new key shows a recent Last used time.",
+                "Revoke the old key.",
+            ],
+        },
+        {
+            title: "Keep a staff account off the leaderboard",
+            steps: [
+                "Find \"Leaderboard exclusions\" on API Access.",
+                "Enter the customer's email address or Shopify customer ID and press Leave out.",
+            ],
+        },
+    ],
+
     currency: [
         {
             title: "Make sure everything uses your store's currency",

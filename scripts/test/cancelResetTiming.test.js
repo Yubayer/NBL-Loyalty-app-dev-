@@ -4,7 +4,7 @@
  * — the rule for resetting points now versus when the paid period ends.
  */
 
-import { planCancelReset } from "../../app/utils/subscriptionCancelReset.js";
+import { planCancelReset, toDateOrNull } from "../../app/utils/subscriptionCancelReset.js";
 import { suite, checkEqual } from "./lib/assert.js";
 
 const now = new Date("2026-10-20T00:00:00Z");
@@ -33,5 +33,11 @@ export async function run() {
 
         await checkEqual("an unknown timing falls back to resetting now",
             planCancelReset({ timing: "whenever", nextBillingDate: "2027-10-20T00:00:00Z", now }), { action: "reset_now" });
+    });
+
+    await suite("toDateOrNull (webhook dates)", async () => {
+        await checkEqual("a valid date is read", toDateOrNull("2027-01-04T10:00:00Z"), new Date("2027-01-04T10:00:00Z"));
+        await checkEqual("missing or unreadable dates become null, never an Invalid Date",
+            [toDateOrNull(null), toDateOrNull(undefined), toDateOrNull(""), toDateOrNull("not a date")], [null, null, null, null]);
     });
 }

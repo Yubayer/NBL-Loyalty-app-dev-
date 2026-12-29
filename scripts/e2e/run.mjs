@@ -4,7 +4,7 @@
  *
  * Creates a throwaway local database (nbl-e2e) next to your dev one, applies the
  * migrations, runs the job/action scenarios (e2e.mjs) and the page-render checks
- * (render.mjs) against it, then drops it. Your dev database is never touched.
+ * (render.mjs) and the /api/v1 checks (api.mjs) against it, then drops it. Your dev database is never touched.
  * Only runs against a local Postgres.
  */
 import { spawnSync } from "node:child_process";
@@ -32,7 +32,8 @@ try {
     await admin.$executeRawUnsafe('CREATE DATABASE "nbl-e2e"');
     ok = npx(["prisma", "migrate", "deploy"])
         && run(["--import", "./scripts/e2e/register.mjs", "scripts/e2e/e2e.mjs", "--keep"])
-        && run(["scripts/e2e/render.mjs"]);
+        && run(["scripts/e2e/render.mjs"])
+        && run(["--import", "./scripts/e2e/register.mjs", "scripts/e2e/api.mjs"]);
 } finally {
     await admin.$executeRawUnsafe('DROP DATABASE IF EXISTS "nbl-e2e"').catch(() => {});
     await admin.$disconnect();

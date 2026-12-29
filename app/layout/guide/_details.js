@@ -431,6 +431,42 @@ export const EXTRA_TOPICS = [
         ],
     },
     {
+        key: "api",
+        title: "API Access",
+        summary:
+            "Lets your other apps read loyalty data, such as a member's points, vouchers and referrals. They can only read: nothing can be changed through the API.",
+        where: { label: "Open API Access", href: "/app/api-access" },
+        steps: [
+            "Each app that needs loyalty data gets its own entry, with only the permissions it needs.",
+            "An app proves who it is with a secret key. The key is shown once, when you create it, and can't be shown again.",
+            "An app can have two active keys at once, so you can replace a key without stopping the app.",
+            "Revoking a key, or turning an app off, stops its access immediately.",
+            "Staff and demo accounts can be left out of the leaderboard on the same page.",
+        ],
+        example: {
+            title: "A member app that shows points",
+            lines: [
+                "API Access → create \"Member app\" with the permission Customer data.",
+                "Send the key and the developer guide to the app's developer, privately.",
+                "The member app can now show each member's balance and vouchers.",
+            ],
+        },
+        customerSees: [
+            "Nothing directly. What they see depends on the app that uses the data.",
+        ],
+        notes: [
+            { tone: "warning", text: "A key gives access to customers' personal data. Send it privately, and never put it in a shared channel or on a website." },
+            { tone: "info", text: "Only cancellations reported by Appstle appear in the API." },
+        ],
+        faq: [
+            { q: "What can a connected app do?", a: "Only read, and only what you tick: customer data, find by email, leaderboard, and catalogue." },
+            { q: "What can't it do?", a: "It can't add or remove points, redeem points, create vouchers, change customers or settings, or get a list of all customers. It also can't see order details, renewal dates, or cancellations made in NB Memberships." },
+            { q: "I lost a key. Can I see it again?", a: "No. Create a second key, give it to the developer, then revoke the old one." },
+            { q: "A key was shared by mistake. What do I do?", a: "Revoke it straight away. It stops working immediately. Then create a new one." },
+            { q: "Who can create keys?", a: "Anyone who can open this app in your Shopify admin." },
+        ],
+    },
+    {
         key: "settings",
         title: "Settings overview",
         summary:
