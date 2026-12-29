@@ -36,6 +36,7 @@ model Session {
   physicalPrizes           PhysicalPrize[]
   shadowRules              ShadowRule[]
   subscriptionCancelEvents SubscriptionCancelEvent[]
+  apiClients               ApiClient[]
 
   @@index([shop])
 }
@@ -93,6 +94,7 @@ model Customer {
   @@index([activeStatus])
   @@index([sessionId, enrolledAt(sort: Desc)])
   @@index([sessionId, points(sort: Desc)])
+  @@index([sessionId, lifetimePoints(sort: Desc)])
   @@index([sessionId, name])
   @@index([sessionId, email])
 }
@@ -402,6 +404,13 @@ model SubscriptionCancelEvent {
   // When Shopify/Appstle actually cancelled the subscription (contract's
   // own updatedAt) — NOT when we processed it (createdAt below).
   cancelledAt DateTime
+  // The contract's nextBillingDate on the cancellation webhook: how far the
+  // customer has already paid. null for events received before this column
+  // existed, or when Appstle sent no usable date.
+  paidThroughAt DateTime?
+  // When a deferred reset is due (the delayed job's runAt). null when the
+  // reset was never deferred, or was deferred before this column existed.
+  resetDueAt    DateTime?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -987,4 +996,44 @@ model BackfillAudienceMember {
   @@unique([snapshotId, shopifyId])
   // The run's hot query — next unprocessed batch within one snapshot.
   @@index([snapshotId, processed, id])
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Loyalty API v1 (/api/v1) — see docs/api/v1/README.md
+// ─────────────────────────────────────────────────────────────────────────────
+
+// One row per calling app. A client belongs to one shop, and every API query
+// is filtered by its sessionId.
+model ApiClient {
+  id        Int      @id @default(autoincrement())
+  slug      String // short machine name for the calling app
+  name      String
+  scopes    String[]
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  session   Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  sessionId String
+
+  keys ApiKey[]
+
+  @@unique([sessionId, slug])
+}
+
+// A client can hold two active keys at once, so a key can be replaced without
+// downtime. Only the hash is stored — a lost key can't be recovered.
+model ApiKey {
+  id          Int       @id @default(autoincrement())
+  keyHash     String    @unique // SHA-256 of the full key
+  keyPrefix   String // first 12 characters, for display only
+  environment String // "live" | "test"
+  lastUsedAt  DateTime?
+  revokedAt   DateTime?
+  createdAt   DateTime  @default(now())
+
+  apiClient   ApiClient @relation(fields: [apiClientId], references: [id], onDelete: Cascade)
+  apiClientId Int
+
+  @@index([apiClientId])
 }

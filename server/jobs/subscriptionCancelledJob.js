@@ -5,7 +5,7 @@ import { dbRetry } from "../../app/utils/retry/dbRetry.js";
 import createTransaction from "../../app/controller/transaction/createTransaction.js";
 import { syncCustomerConfig } from "../../app/controller/metafieldsSync/syncCustomerConfig.js";
 import { getSubscriptionCancelResetSettings } from "../../app/controller/appSettings/subscriptionCancelResetSettings.js";
-import { planCancelReset } from "../../app/utils/subscriptionCancelReset.js";
+import { planCancelReset, toDateOrNull } from "../../app/utils/subscriptionCancelReset.js";
 
 /** @constant {string} Module identifier for structured logging */
 const MODULE = "subscriptionCancelledJob";
@@ -342,6 +342,7 @@ async function mainHandler({ admin, session, shop, payload }) {
                         previousBalance,
                         svixId,
                         cancelledAt: contract?.updatedAt ? new Date(contract.updatedAt) : new Date(),
+                        paidThroughAt: toDateOrNull(contract?.nextBillingDate),
                     },
                 }),
             { module: MODULE, shop, svixId }
@@ -351,6 +352,7 @@ async function mainHandler({ admin, session, shop, payload }) {
     let resetApplied = false;
     let skipReason = null;
     let transactionId = null;
+    let resetDueAt = null;
 
     if (existingTransaction) {
         // A resumed attempt whose reset already landed before the earlier
@@ -386,6 +388,7 @@ async function mainHandler({ admin, session, shop, payload }) {
         // and the customer is told.
         const { dueAt } = planCancelReset({ timing: settings.resetTiming, nextBillingDate: contract?.nextBillingDate });
         skipReason = "WAITING_PERIOD_END";
+        resetDueAt = dueAt;
 
         try {
             await prisma.job.create({
@@ -454,6 +457,7 @@ async function mainHandler({ admin, session, shop, payload }) {
                     resetApplied,
                     skipReason,
                     transactionId,
+                    ...(resetDueAt ? { resetDueAt } : {}),
                 },
             }),
         { module: MODULE, shop, svixId }

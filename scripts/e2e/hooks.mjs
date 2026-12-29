@@ -37,3 +37,11 @@ export async function resolve(specifier, context, next) {
     if (r.url.endsWith("/app/shopify.server.js")) return { url: STUB, shortCircuit: true };
     return r;
 }
+
+// The API route modules are .jsx by convention but contain no JSX, so Node can run them as they are.
+export async function load(url, context, next) {
+    if (/\/app\/api-routes\/v1\/[\w-]+\.jsx$/.test(url)) {
+        return { format: "module", source: fs.readFileSync(fileURLToPath(url), "utf8"), shortCircuit: true };
+    }
+    return next(url, context);
+}

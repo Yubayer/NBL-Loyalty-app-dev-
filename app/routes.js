@@ -106,6 +106,18 @@ export default [
     // Shopify's signed `logged_in_customer_id`. Do not re-add them here.
     route("api/loox-new-review-trigger/:token", "./api-routes/loox-new-review-trigger.jsx"),
 
+    // Loyalty API v1 — read-only, for other apps owned by the same business.
+    // Authenticated by API key (controller/api), never by Shopify admin login.
+    // Contract: docs/api/v1/openapi.yaml
+    route("api/v1/customers/lookup", "./api-routes/v1/customer-lookup.jsx"),
+    route("api/v1/customers/:customerId", "./api-routes/v1/customer.jsx"),
+    route("api/v1/customers/:customerId/transactions", "./api-routes/v1/customer-transactions.jsx"),
+    route("api/v1/customers/:customerId/rewards", "./api-routes/v1/customer-rewards.jsx"),
+    route("api/v1/customers/:customerId/referrals", "./api-routes/v1/customer-referrals.jsx"),
+    route("api/v1/customers/:customerId/subscription-events", "./api-routes/v1/customer-subscription-events.jsx"),
+    route("api/v1/leaderboard", "./api-routes/v1/leaderboard.jsx"),
+    route("api/v1/catalogue", "./api-routes/v1/catalogue.jsx"),
+
     // Widget App Proxy — storefront calls /apps/widget, Shopify proxies it here.
     // Backend code lives in app/widget-ui/ (not app/routes/), kept grouped
     // with the rest of the widget-related code.

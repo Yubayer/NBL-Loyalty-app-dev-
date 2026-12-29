@@ -57,6 +57,18 @@ export const RESET_TIMINGS = ["immediate", "period_end"];
 export const DEFAULT_RESET_TIMING = "immediate";
 
 /**
+ * Reads a date from a webhook payload without ever producing an Invalid Date
+ * (which Prisma refuses, failing the whole job).
+ *
+ * @param {string|Date|null|undefined} value
+ * @returns {Date|null}
+ */
+export function toDateOrNull(value) {
+    const date = value ? new Date(value) : null;
+    return date && !Number.isNaN(date.getTime()) ? date : null;
+}
+
+/**
  * Decides, for one cancellation, whether to reset now or wait.
  *
  * "Paid up to" is the contract's nextBillingDate on the cancellation event —
