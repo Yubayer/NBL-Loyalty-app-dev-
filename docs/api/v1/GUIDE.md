@@ -2,6 +2,32 @@
 
 Read a customer's points, membership, vouchers, referrals and more from your own server. The API is read-only. The full contract is [openapi.yaml](openapi.yaml), which you can open in Postman, Insomnia or Swagger UI.
 
+## What the API can and can't do
+
+| Your app can | Scope |
+| --- | --- |
+| Find a customer's Shopify ID from their exact email address | `customers:lookup` |
+| Read a customer's name, email, points balance, lifetime points and membership | `customers:read` |
+| Read their points history, all of it or only what is new since a date | `customers:read` |
+| Read their vouchers, with codes and status, and their prize claims, with tracking | `customers:read` |
+| Read their referral code, the friends they referred and the points they earned | `customers:read` |
+| Read their Appstle cancellations and when their points will be reset | `customers:read` |
+| Read the leaderboard, by current balance or lifetime points | `leaderboard:read` |
+| Read the earning rules, vouchers and prizes on offer | `catalogue:read` |
+
+| Your app can't | Instead |
+| --- | --- |
+| Add, remove or adjust points | Staff do this in the loyalty app |
+| Redeem points, create or cancel a voucher, or claim a prize | Send the member to the loyalty widget on the store |
+| Change a customer, a membership, a referral or any setting | Staff do this in the loyalty app or in Shopify |
+| Get a list of all customers, or search by name or phone | Look up one customer at a time, by email or customer ID |
+| Get notified when something changes | Ask for new activity with `transactions?since=…` |
+| Read order details or order history | You get order IDs only. Read the orders from Shopify. |
+| Read a membership's renewal or next billing date | Not available in v1 |
+| See cancellations made in NB Memberships | Not recorded by the loyalty app. Only Appstle cancellations are. |
+| Read XP or levels | Not available in v1 |
+| Call the API from a browser or mobile app | Call it from your server and pass on only what the member needs |
+
 ## Before you start
 
 You need three things from the loyalty app team:

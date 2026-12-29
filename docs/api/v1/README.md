@@ -9,6 +9,7 @@ Client developers need only [GUIDE.md](GUIDE.md) and the contract, [openapi.yaml
 - A read-only, server-to-server API under `/api/v1`, for other apps owned by the same business.
 - Nothing in v1 changes loyalty data. The only write is `ApiKey.lastUsedAt`.
 - The spec's due date is 31 December 2026.
+- [GUIDE.md](GUIDE.md#what-the-api-can-and-cant-do) lists everything a client app can and can't do.
 - Not in v1: writing points, outgoing webhooks, order history, renewal dates, XP or levels, and any change to `widget-data/*` or `webhooks/*`.
 
 ## 2. Open questions and what we assume for now
