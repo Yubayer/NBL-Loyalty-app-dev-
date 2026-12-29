@@ -318,6 +318,10 @@ Every error has the same shape. Quote `requestId` when reporting a problem.
 
 ### Clients and keys
 
+The simplest way is the **API Access** page in the app's menu. It creates apps and keys, revokes them, shows when each key was last used, manages leaderboard exclusions, and has downloads of the guide and contract for the developer. The spec has no admin screen in v1; this page is an addition. Anyone who can open the app in Shopify admin can use it, and each change is logged without the key.
+
+The scripts below do the same from a terminal.
+
 Run these where `DATABASE_URL` points at the right database. Each prints the database host first. A key is shown once and can't be recovered.
 
 ```bash
@@ -334,7 +338,7 @@ In production, open a shell in the running app service, where `DATABASE_URL` is 
 
 ### Leaderboard exclusions
 
-Add customer GIDs to `leaderboardExcludedCustomerIds` in `AppSettings.settings`. Changes show within 5 minutes.
+Use the API Access page, or add customer GIDs to `leaderboardExcludedCustomerIds` in `AppSettings.settings`. Changes show within 5 minutes.
 
 ```json
 { "leaderboardExcludedCustomerIds": ["gid://shopify/Customer/7012345678901"] }
@@ -347,6 +351,8 @@ Add customer GIDs to `leaderboardExcludedCustomerIds` in `AppSettings.settings`.
 | `app/api-routes/v1/` | One thin route per endpoint |
 | `app/controller/api/handleApiRequest.js` | The steps every endpoint shares |
 | `app/controller/api/serializers/` | The only place that decides which fields leave the app |
+| `app/controller/api/manageClients.js` | Creates and changes clients and keys, for both the page and the scripts |
+| `app/layout/api-access/` | The API Access page |
 | `scripts/test/api*.test.js` | Unit tests, `npm run test:unit` |
 | `scripts/e2e/api.mjs` | Full checks against a throwaway database, `npm run test:e2e` |
 

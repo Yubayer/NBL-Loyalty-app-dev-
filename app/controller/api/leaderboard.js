@@ -4,7 +4,7 @@
  */
 import prisma from "../../db.server.js";
 import { dbRetry } from "../../utils/retry/dbRetry.js";
-import { normalizeCustomerGid } from "../customers/normalizeCustomerGid.js";
+import { getLeaderboardExclusions } from "../appSettings/leaderboardExclusions.js";
 import { serializeLeaderboardRow } from "./serializers/leaderboard.js";
 import { isoTime } from "./serializers/shared.js";
 import { createTtlCache } from "./ttlCache.js";
@@ -16,16 +16,14 @@ const FIELD = { points: "points", lifetime: "lifetimePoints" };
 
 const cache = createTtlCache({ ttlMs: 5 * 60 * 1000, maxEntries: 50 });
 
+/** Called when the exclusion list changes, so the change shows at once. */
+export const clearLeaderboardCache = () => cache.clear();
+
 const loadLeaderboard = async (client, by) => {
     const field = FIELD[by];
     const context = { module: MODULE, shop: client.shop };
 
-    const settings = await dbRetry(
-        () => prisma.appSettings.findUnique({ where: { sessionId: client.sessionId }, select: { settings: true } }),
-        context
-    );
-    const listed = settings?.settings?.leaderboardExcludedCustomerIds;
-    const excluded = Array.isArray(listed) ? listed.map((id) => normalizeCustomerGid(id)).filter(Boolean) : [];
+    const excluded = await dbRetry(() => getLeaderboardExclusions(client.shop), context);
 
     const customers = await dbRetry(
         () => prisma.customer.findMany({

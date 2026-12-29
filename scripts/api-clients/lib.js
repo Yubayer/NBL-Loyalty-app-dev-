@@ -1,10 +1,11 @@
 /** Shared by the API client scripts: arguments, database and key creation. */
 import { parseArgs } from "node:util";
 import "dotenv/config"; // never overrides a DATABASE_URL that is already set
-import { ALL_SCOPES, KEY_ENVIRONMENTS, MAX_ACTIVE_KEYS, apiKeyRecord, generateApiKey } from "../../app/controller/api/apiKeys.js";
+import { ALL_SCOPES, KEY_ENVIRONMENTS } from "../../app/controller/api/apiKeys.js";
 
 export { ALL_SCOPES };
 export const { default: prisma } = await import("../../app/db.server.js");
+export const manage = await import("../../app/controller/api/manageClients.js");
 
 export class UsageError extends Error {}
 
@@ -36,15 +37,6 @@ export const requireShop = async (shop) => {
     return session;
 };
 
-export const newKey = (environment) => {
-    const key = generateApiKey(environment);
-    return { key, record: apiKeyRecord(key) };
-};
-
-export const assertRoomForKey = (activeKeys) => {
-    if (activeKeys >= MAX_ACTIVE_KEYS) throw new UsageError(`This client already has ${MAX_ACTIVE_KEYS} active keys. Revoke one first.`);
-};
-
 export const showKey = (key) =>
     console.log(`\nAPI key (shown once, it can't be recovered):\n\n  ${key}\n\nSend it privately. Never put it in a shared channel, a browser or a repository.\n`);
 
@@ -52,7 +44,7 @@ export const main = async (usage, run) => {
     try {
         await run();
     } catch (error) {
-        if (error instanceof UsageError) console.error(`\n${error.message}\n\n${usage}\n`);
+        if (error instanceof UsageError || error instanceof manage.ManageClientError) console.error(`\n${error.message}\n\n${usage}\n`);
         else console.error(error);
         process.exitCode = 1;
     } finally {

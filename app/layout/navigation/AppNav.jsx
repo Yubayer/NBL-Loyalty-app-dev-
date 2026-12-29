@@ -23,6 +23,7 @@ export default function AppNav() {
     //   decisions  – Referral Reviews, Subscription Cancellations
     //   one-offs   – Points Backfill (its rules are reached from that page and Settings)
     //   storefront – Review Points Setup, Widget Customize
+    //   connect    – API Access (keys for the business's other apps)
     //   help       – Settings (the map of every setting), Setup Guide, Feature Guide
     return <s-app-nav>
         <s-link href="/app/dashboard">Dashboard</s-link>
@@ -37,6 +38,7 @@ export default function AppNav() {
         <s-link href="/app/points-backfill">Points Backfill</s-link>
         <s-link href="/app/loox-setup">Review Points Setup</s-link>
         <s-link href="/app/customize">Widget Customize</s-link>
+        <s-link href="/app/api-access">API Access</s-link>
         <s-link href="/app/settings">Settings</s-link>
         <s-link href="/app/setup-guide">Setup Guide</s-link>
         <s-link href="/app/guide">Feature Guide</s-link>

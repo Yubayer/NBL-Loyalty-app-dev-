@@ -3,7 +3,7 @@
  * Lists, adds or revokes a client's API keys. To replace a key without
  * downtime: add a second key, move the calling app to it, then revoke the first.
  */
-import { UsageError, assertRoomForKey, checkEnvironment, main, need, newKey, prisma, readArgs, requireShop, showKey } from "./lib.js";
+import { UsageError, checkEnvironment, main, manage, need, readArgs, requireShop, showKey } from "./lib.js";
 
 const USAGE = `Usage:
   node scripts/api-clients/keys.js list   --shop <shop>.myshopify.com --slug <slug>
@@ -16,11 +16,8 @@ await main(USAGE, async () => {
     need(values, "shop", "slug");
 
     const session = await requireShop(values.shop);
-    const client = await prisma.apiClient.findUnique({
-        where: { sessionId_slug: { sessionId: session.id, slug: values.slug } },
-        include: { keys: { orderBy: { id: "asc" } } },
-    });
-    if (!client) throw new UsageError(`No client "${values.slug}" on ${values.shop}.`);
+    const client = await manage.findClientBySlug(session.id, values.slug);
+    const target = { sessionId: session.id, clientId: client.id };
 
     if (command === "list") {
         console.log(`${client.name} (${client.slug}), ${client.isActive ? "active" : "disabled"}, scopes: ${client.scopes.join(", ")}`);
@@ -31,17 +28,11 @@ await main(USAGE, async () => {
     } else if (command === "add") {
         need(values, "env");
         checkEnvironment(values.env);
-        assertRoomForKey(client.keys.filter((k) => !k.revokedAt).length);
-        const { key, record } = newKey(values.env);
-        await prisma.apiKey.create({ data: { ...record, apiClientId: client.id } });
+        const { key } = await manage.addKey({ ...target, environment: values.env });
         showKey(key);
     } else {
         need(values, "id");
-        const { count } = await prisma.apiKey.updateMany({
-            where: { id: Number(values.id) || 0, apiClientId: client.id, revokedAt: null },
-            data: { revokedAt: new Date() },
-        });
-        if (!count) throw new UsageError(`No active key ${values.id} for this client.`);
+        await manage.revokeKey({ ...target, keyId: Number(values.id) || 0 });
         console.log(`Key ${values.id} revoked. It stops working immediately.`);
     }
 });

@@ -270,6 +270,52 @@ await suite("API v1: client and key scripts", async () => {
     await check("the list never shows a full key", () => list.includes("nbl_test_") && !/nbl_(test|live)_[\w-]{43}/.test(list));
 });
 
+await suite("API Access page: every action", async () => {
+    const { handleApiAccess, loadApiAccess } = await import("../../app/layout/api-access/_data.server.js");
+    const act = (fields, as = session) => {
+        const form = new FormData();
+        for (const [k, v] of Object.entries(fields)) for (const x of [v].flat()) form.append(k, String(x));
+        return handleApiAccess(as, form);
+    };
+    const find = async (name) => (await loadApiAccess(session)).clients.find((c) => c.name === name);
+    const works = async (key) => (await call("catalogue", { key })).status;
+
+    const made = await act({ submitType: "createClient", name: " Member App ", scopes: ["catalogue:read", "leaderboard:read"] });
+    await checkEqual("create: the key works, for its permissions only", [made.status, await works(made.newKey.key), (await call("customer", { id: "9001", key: made.newKey.key })).status], ["success", 200, 403]);
+    const page = await loadApiAccess(session);
+    await check("the page never contains a key or its hash", () => !/nbl_test_[\w-]{20}|keyHash/.test(JSON.stringify(page)));
+    await checkEqual("another shop sees none of these apps", (await loadApiAccess(other)).clients.length, 0);
+    for (const [why, fields] of [["same name", { name: "member app", scopes: "catalogue:read" }], ["no name", { name: " ", scopes: "catalogue:read" }], ["no permission", { name: "Empty" }], ["unknown permission", { name: "Odd", scopes: "admin" }]]) {
+        const refused = await act({ submitType: "createClient", ...fields });
+        await checkEqual(`create refused: ${why}`, [refused.status, refused.newKey], ["error", undefined]);
+    }
+
+    const app = await find("Member App");
+    const second = await act({ submitType: "addKey", clientId: app.id });
+    await checkEqual("a second key works", await works(second.newKey.key), 200);
+    await checkEqual("a third is refused", (await act({ submitType: "addKey", clientId: app.id })).status, "error");
+    const keyId = (await find("Member App")).keys.at(-1).id;
+    for (const [what, fields] of [["revoke", { submitType: "revokeKey", clientId: app.id, keyId }], ["turn off", { submitType: "setActive", clientId: app.id, isActive: false }], ["add a key to", { submitType: "addKey", clientId: app.id }]]) {
+        await checkEqual(`another shop can't ${what} it`, (await act(fields, other)).status, "error");
+    }
+    await act({ submitType: "revokeKey", clientId: app.id, keyId });
+    await checkEqual("revoke stops only that key", [await works(made.newKey.key), await works(second.newKey.key)], [401, 200]);
+    await act({ submitType: "setActive", clientId: app.id, isActive: false });
+    await checkEqual("turning the app off stops its keys", await works(second.newKey.key), 401);
+    await act({ submitType: "setActive", clientId: app.id, isActive: true });
+    await checkEqual("turning it on brings them back", await works(second.newKey.key), 200);
+
+    const names = async () => (await call("leaderboard")).body.data.map((r) => r.displayName);
+    await checkEqual("exclude by email, any case", (await act({ submitType: "excludeCustomer", customer: " C9003@Example.com " })).status, "success");
+    await checkEqual("the leaderboard changes at once", (await names()).includes("Jo K."), false);
+    await checkEqual("the subscription settings in the same JSON are kept", (await prisma.appSettings.findUnique({ where: { shop: SHOP } })).settings.subscriptionCancelReset?.resetTiming, "period_end");
+    await act({ submitType: "includeCustomer", gid: gid(9003) });
+    await checkEqual("put back", (await names()).includes("Jo K."), true);
+    await checkEqual("exclude by ID", (await act({ submitType: "excludeCustomer", customer: "9002" })).status, "success");
+    for (const customer of ["nobody@example.com", "hello", "9006"]) await checkEqual(`exclude refused: ${customer}`, (await act({ submitType: "excludeCustomer", customer })).status, "error");
+    await checkEqual("an unknown action", (await act({ submitType: "constructor" })).status, "error");
+});
+
 await suite("API v1: logs of this whole run", async () => {
     const text = logs.join("\n");
     await checkEqual("each request logs its ID, client, status and duration",
